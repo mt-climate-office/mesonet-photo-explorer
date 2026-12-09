@@ -37,6 +37,10 @@ export default {
       ready: () => { const s = document.getElementById('station-sheet'); return !!s && !s.hidden && s.dataset.state !== 'closed' && document.querySelectorAll('#photo-grid .photo-btn').length > 0; } },
     { name: 'station-fly', query: '?station=aceabsar',
       ready: () => { const s = document.getElementById('station-sheet'); return !!s && !s.hidden && s.dataset.state !== 'closed' && new URLSearchParams(location.search).get('station') === 'aceabsar'; } },
+    // An NDAWN station (kit 1.5.0 MCO.partnerStations): no camera, so the
+    // sheet holds a note and NDAWN's links in place of photos.
+    { name: 'partner', query: '?station=ndawn-froid',
+      ready: () => { const s = document.getElementById('station-sheet'); return !!s && !s.hidden && s.dataset.state !== 'closed' && document.getElementById('sheet-title').textContent === 'Froid (NDAWN)' && document.querySelectorAll('#sheet-dash-link a').length === 2; } },
     // The phone nav drawer open (390): the ready step presses ☰ and waits for
     // the drawer. Above compact ☰ is hidden and the drawer is the bar itself,
     // so at 1440 this is the default view again.
