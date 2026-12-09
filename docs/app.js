@@ -32,11 +32,17 @@ const STATIONS_META   = `${API_BASE}/stations?type=json`;
 const STATUS_META     = `${API_BASE}/stations/status?type=json`;
 const GRID_URL        = "grid.geojson";
 const DASH_URL        = (s) => `${MESONET_ORIGIN}/dash/?s=${encodeURIComponent(s)}`;
+// The four NDAWN stations that fill HydroMet cells in the northeast (kit
+// 1.5.0). No Mesonet camera, now or ever: their cells are gray, they get a
+// row in the table twin, and a panel that links to NDAWN in place of photos.
+const PARTNERS = MCO.partnerStations();
+const _partnerById = new Map(PARTNERS.map(p => [p.station, p]));
+const isPartner = (id) => _partnerById.has(id);
 // The export's wordmark comes from the pinned kit tag (HOUSE-STYLE §1 Logo:
 // exports draw from the kit, never climate.umt.edu), loaded with CORS so the
 // canvas stays exportable. KEEP the version in step with the kit tags in
 // index.html. -on-light / -on-dark is picked by the card's own background.
-const KIT_ASSETS      = "https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@1.4.0/assets/";
+const KIT_ASSETS      = "https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@1.5.0/assets/";
 const WORDMARK_URL    = (onLight) => `${KIT_ASSETS}mco-wordmark-on-${onLight ? 'light' : 'dark'}.svg`;
 
 // This tool keeps the full public history (website DECISIONS D16, kit 0.15.0
@@ -108,6 +114,7 @@ let map;
 let _activeFeatures = [];             // [{ station, name, coords:[4×[lng,lat]], centroid, id }]
 let _featureByStation = new Map();
 let _cellsFC = null;                  // GeoJSON FeatureCollection for the 'cells' source (numeric ids)
+let _partnerCellsFC = null;           // the NDAWN stations' cells, for the 'partners' source
 let _stationsList = [];               // search index: [{ station, name }]
 let _stationOrder = [];               // station ids, alphabetical — the prev/next order in the sheet and lightbox
 let _stationNames = new Map();        // every API station id → name (camera or not), for the deep-link notice
@@ -331,7 +338,7 @@ async function onMapLoad() {
   // in the URL the sheet opens in place; a bare ?station= flies there first.
   // A station the map can't place is announced, then dropped from the URL
   // (it has nothing to show); never silently.
-  if (_initStation && _featureByStation.has(_initStation)) {
+  if (_initStation && (_featureByStation.has(_initStation) || isPartner(_initStation))) {
     if (urlParams.has('lng')) openStation(_initStation, null, { push: false });
     else                      flyToStation(_initStation, null, { push: false });
   } else {
@@ -395,6 +402,14 @@ async function loadData() {
     cellFeats.push({ type: "Feature", id, geometry: cell.geometry,
                      properties: { station: s.station, name: s.name || s.station } });
   });
+
+  // The NDAWN stations' own cells (by ace_grid, else the cell holding the point).
+  _partnerCellsFC = { type: "FeatureCollection", features: PARTNERS.flatMap(p => {
+    const cell = cellByCode.get(normCell(p.ace_grid)) ||
+                 grid.features.find(f => pointInPolygon([p.longitude, p.latitude], f.geometry));
+    return cell ? [{ type: "Feature", geometry: cell.geometry,
+                     properties: { station: p.station, name: MCO.stationName(p) } }] : [];
+  }) };
 
   _activeFeatures   = feats;
   _featureByStation = new Map(feats.map(f => [f.station, f]));
@@ -573,6 +588,15 @@ function addCustomLayers() {
                    paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } });
   }
 
+  // The NDAWN stations' cells: semi-transparent gray, never a photo (they have
+  // no Mesonet camera), outlined like the photo cells. Darker on hover.
+  if (!map.getSource('partners')) map.addSource('partners', { type: 'geojson', data: _partnerCellsFC, generateId: true });
+  addLayerOnce({ id: 'partners-fill', type: 'fill', source: 'partners',
+                 paint: { 'fill-color': MCO.cssVar('--text-muted'),
+                          'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.5, 0.35] } });
+  addLayerOnce({ id: 'partners-outline', type: 'line', source: 'partners',
+                 paint: { 'line-color': MCO.cssVar('--border'), 'line-width': 0.8, 'line-opacity': 0.9 } });
+
   // Boundary overlays sit ABOVE the photos so they lightly overlay the mosaic.
   // County lines + tribal fill/line/labels are toggled together by the
   // "Boundaries" button (default off).
@@ -705,8 +729,9 @@ const srTwin = MCO.srTable({
   caption: 'Montana Mesonet station photos currently shown on the map',
   columns: [
     { key: 'station', label: 'Station', rowHeader: true, value: (f) => `${f.name} (${f.station})` },
-    { key: 'dir', label: 'Camera direction', value: () => P.label(sel().view) },
+    { key: 'dir', label: 'Camera direction', value: (f) => f.partner ? '—' : P.label(sel().view) },
     { key: 'photo', label: 'Photo (Mountain Time)', value: (f) => {
+        if (f.partner) return `No Mesonet camera (${f.partner.network} station)`;
         const has = _photoState.get(f.station);   // null while its load is in flight
         return has === null ? 'Loading…' : has ? stampOf(sel()) : 'No photo';
       } },
@@ -717,6 +742,7 @@ srTwin.element.querySelector('table').id = 'sr-photo-table';
 function renderSRTable() {
   srTwin.render(_activeFeatures
     .filter(f => _photoState.has(f.station))
+    .concat(PARTNERS.map(p => ({ station: p.station, name: MCO.stationName(p), partner: p.partner })))
     .sort((a, b) => a.name.localeCompare(b.name)));
 }
 
@@ -739,11 +765,29 @@ function announceMosaic() {
 // ── Hover + click interaction ─────────────────────────────────────────────────
 function clearHover() {
   map.getCanvas().style.cursor = '';
+  if (_hoveredPartner !== null && map.getSource('partners')) setPartnerHover(null);
   if (_hoveredId !== null) { map.setFeatureState({ source: 'cells', id: _hoveredId }, { hover: false }); _hoveredId = null; }
   hideTooltip();
 }
+const partnerAt = (point) => map.getLayer('partners-fill')
+  ? map.queryRenderedFeatures(point, { layers: ['partners-fill'] })[0] || null : null;
+let _hoveredPartner = null;
+function setPartnerHover(id) {
+  if (_hoveredPartner === id) return;
+  if (_hoveredPartner !== null) map.setFeatureState({ source: 'partners', id: _hoveredPartner }, { hover: false });
+  _hoveredPartner = id;
+  if (id !== null) map.setFeatureState({ source: 'partners', id }, { hover: true });
+}
 function wireMapPointer() {
   map.on('mousemove', (e) => {
+    const pf = partnerAt(e.point);
+    if (pf) {
+      if (_hoveredId !== null) { map.setFeatureState({ source: 'cells', id: _hoveredId }, { hover: false }); _hoveredId = null; }
+      setPartnerHover(pf.id);
+      map.getCanvas().style.cursor = 'pointer';
+      showTooltip(e.originalEvent, pf.properties.name);
+      return;
+    }
     const feats = map.getLayer('cells-fill') ? map.queryRenderedFeatures(e.point, { layers: ['cells-fill'] }) : [];
     const f = feats[0] || null;
     if (f) {
@@ -752,13 +796,15 @@ function wireMapPointer() {
       _hoveredId = f.id;
       map.setFeatureState({ source: 'cells', id: _hoveredId }, { hover: true });
       showTooltip(e.originalEvent, f.properties.name);
-    } else if (_hoveredId !== null) {
+    } else {
       clearHover();
     }
   });
   map.getCanvas().addEventListener('mouseleave', clearHover);
 
   map.on('click', (e) => {
+    const pf = partnerAt(e.point);
+    if (pf) { openStation(pf.properties.station); return; }
     const feats = map.getLayer('cells-fill') ? map.queryRenderedFeatures(e.point, { layers: ['cells-fill'] }) : [];
     if (feats.length) openStation(feats[0].properties.station);
   });
@@ -784,7 +830,8 @@ const btnSearchToggle = document.getElementById('btn-search-toggle');
 const searchBox = MCO.initSearchBox({
   input: searchInput,
   listbox: searchDropdown,
-  items: () => _stationsList.map(s => ({ id: s.station, label: s.name })),
+  items: () => _stationsList.map(s => ({ id: s.station, label: s.name }))
+    .concat(PARTNERS.map(p => ({ id: p.station, label: MCO.stationName(p) }))),
   onSelect: selectStation,
   label: 'Stations',
   limit: SEARCH_MAX_RESULTS,
@@ -807,11 +854,12 @@ function selectStation(stationId) {
 let _flightAC = null;
 function flyToStation(stationId, opener, opts) {
   const f = _featureByStation.get(stationId);
-  if (!f) { MCO.showToast('Station not found'); return; }
+  const p = _partnerById.get(stationId);
+  if (!f && !p) { MCO.showToast('Station not found'); return; }
   if (_flightAC) _flightAC.abort();
   const ac = _flightAC = new AbortController();
   MCO.map.flyToAndOpen(map, {
-    center: f.centroid, zoom: SEARCH_FLY_ZOOM, speed: SEARCH_FLY_SPEED,
+    center: f ? f.centroid : [p.longitude, p.latitude], zoom: SEARCH_FLY_ZOOM, speed: SEARCH_FLY_SPEED,
     signal: ac.signal,
     open: () => openStation(stationId, opener, opts),
   }).then(() => { if (_flightAC === ac) _flightAC = null; });
@@ -889,9 +937,11 @@ const photoGrid = document.getElementById("photo-grid");
 // selected-station state and mirrors it into the URL, so a reload lands on the
 // station the user stepped to. Returns the photo count for the announcement.
 function renderGallery(stationId, { writeUrl = true } = {}) {
+  if (isPartner(stationId)) return renderPartner(stationId, { writeUrl });
   const f = _featureByStation.get(stationId);
   if (!f) return 0;
   const st = sel();
+  stepRow.hidden = false;
 
   document.getElementById("sheet-title").textContent = f.name;
   document.getElementById("sheet-stamp").textContent = stampOf(st);
@@ -950,6 +1000,33 @@ function renderGallery(stationId, { writeUrl = true } = {}) {
   if (writeUrl) updateUrl();
   return validDirs.length;
 }
+// An NDAWN station's panel: whose it is and links to its pages, in place of
+// the photo grid. No station stepping: the arrows step through cameras.
+const stepRow = document.querySelector('#station-sheet .sheet-step');
+function renderPartner(stationId, { writeUrl = true } = {}) {
+  const p = _partnerById.get(stationId);
+  const { network, operator } = p.partner;
+  document.getElementById("sheet-title").textContent = MCO.stationName(p);
+  document.getElementById("sheet-stamp").textContent = `${network} station · ${p.county} County`;
+  stepRow.hidden = true;
+  const note = document.createElement("p");
+  note.className = "photo-empty partner-note";
+  note.textContent = `Run by ${network} (${operator}), not the Mesonet, so it has no Mesonet camera. ` +
+    `Its data is on ${network}’s website.`;
+  photoGrid.replaceChildren(note);
+  const wrap = document.getElementById("sheet-dash-link");
+  wrap.replaceChildren(...MCO.partnerLinks(p).map(l => {
+    const a = document.createElement("a");
+    a.href = l.href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = l.label;
+    return a;
+  }));
+  _selectedStation = stationId;
+  if (writeUrl) updateUrl();
+  return 0;
+}
 // Opening a station from the map or search is drill-down (HOUSE-STYLE §4):
 // the FIRST open from a no-detail state PUSHES a history entry, marked
 // {mcoDetail}, so Back closes the sheet and Forward reopens it. While it
@@ -958,19 +1035,22 @@ function renderGallery(stationId, { writeUrl = true } = {}) {
 // pass push:false — their entry already names the station.
 function openStation(stationId, opener, { push = true } = {}) {
   const f = _featureByStation.get(stationId);
-  if (!f) return;
+  const p = _partnerById.get(stationId);
+  if (!f && !p) return;
   const wasOpen = sheetOpen();
   if (lightbox.open) lightbox.close();
   _galleryStale = false;
   const n = renderGallery(stationId, { writeUrl: false });
   updateUrl(push && !wasOpen ? { push: true, state: { mcoDetail: stationId } } : {});
   sheet.open({ opener: opener || document.activeElement });
+  if (p) { MCO.announce(`${MCO.stationName(p)} opened: a ${p.partner.network} station with no Mesonet camera.`); return; }
   MCO.announce(n
     ? `Photos for ${f.name} opened, ${n} photos.`
     : `Photos for ${f.name} opened, no photos for this date.`);
 }
 // Focus stays where it is: the arrows live in the stamp row, which isn't rebuilt.
 function stepGalleryStation(delta) {
+  if (isPartner(_selectedStation)) return;
   const r = stepIn(galleryStations(sel()), _selectedStation, delta);
   if (!r) return;
   const n = renderGallery(r.id);
@@ -1013,7 +1093,7 @@ MCO.onUrlState((params) => {
     }
   }
   const st = (params.get('station') || '').toLowerCase();
-  if (st && _featureByStation.has(st)) {
+  if (st && (_featureByStation.has(st) || isPartner(st))) {
     if (!sheetOpen()) openStation(st, null, { push: false });
     else if (st !== _selectedStation) renderGallery(st, { writeUrl: false });
   } else if (sheetOpen()) {

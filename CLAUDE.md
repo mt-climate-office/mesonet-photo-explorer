@@ -6,7 +6,7 @@ The Montana Mesonet Photo Explorer: a static MapLibre single-page app in `docs/`
 ## House style
 
 This app consumes mco-web-style (pinned + SRI in `docs/index.html`; currently
-**v1.3.0**, with MapLibre GL **6.11.2** — check the tag in that file rather than trusting this line). Design tokens, a11y mandates, and interaction conventions: see
+**v1.5.0**, with MapLibre GL **6.11.2** — check the tag in that file rather than trusting this line). Design tokens, a11y mandates, and interaction conventions: see
 HOUSE-STYLE.md in https://github.com/mt-climate-office/mco-web-style — tokens
 only (no raw hexes), `--accent` is fill-only, `aria-pressed` drives toggle
 styling, canvas data needs a live region + sr-only table twin. To change shared
@@ -31,7 +31,10 @@ the station detail surface (`MCO.initSheet`: end-docked above compact; since
 `?station=` deep-link flight (`MCO.map.flyToAndOpen`), the first-visit intro
 (`MCO.initInfoModal`'s `intro`, key `mco-photos-seen-intro`), and the one-row
 phone bar (`data-rail="compact"`). The social card image is the
-live `docs/assets/og-card.jpg`, not the kit's og-card.
+live `docs/assets/og-card.jpg`, not the kit's og-card. The four NDAWN stations (kit 1.5.0
+`MCO.partnerStations`) fill their cells in semi-transparent gray (`--text-muted`):
+they have no Mesonet camera and never will. A panel links to NDAWN in place of
+photos.
 
 Marked kit-overrides in this app:
 - **No hillshade** — the photo mosaic is the figure; relief under opaque photo
