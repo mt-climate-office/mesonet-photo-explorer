@@ -33,8 +33,8 @@ const STATUS_META     = `${API_BASE}/stations/status?type=json`;
 const GRID_URL        = "grid.geojson";
 const DASH_URL        = (s) => `${MESONET_ORIGIN}/dash/?s=${encodeURIComponent(s)}`;
 // The four NDAWN stations that fill HydroMet cells in the northeast (kit
-// 1.5.0). No Mesonet camera: a ring on the map, a row in the table twin, and
-// a panel that links to NDAWN in place of photos.
+// 1.5.0). No Mesonet camera, now or ever: their cells are gray, they get a
+// row in the table twin, and a panel that links to NDAWN in place of photos.
 const PARTNERS = MCO.partnerStations();
 const _partnerById = new Map(PARTNERS.map(p => [p.station, p]));
 const isPartner = (id) => _partnerById.has(id);
@@ -114,6 +114,7 @@ let map;
 let _activeFeatures = [];             // [{ station, name, coords:[4×[lng,lat]], centroid, id }]
 let _featureByStation = new Map();
 let _cellsFC = null;                  // GeoJSON FeatureCollection for the 'cells' source (numeric ids)
+let _partnerCellsFC = null;           // the NDAWN stations' cells, for the 'partners' source
 let _stationsList = [];               // search index: [{ station, name }]
 let _stationOrder = [];               // station ids, alphabetical — the prev/next order in the sheet and lightbox
 let _stationNames = new Map();        // every API station id → name (camera or not), for the deep-link notice
@@ -402,6 +403,14 @@ async function loadData() {
                      properties: { station: s.station, name: s.name || s.station } });
   });
 
+  // The NDAWN stations' own cells (by ace_grid, else the cell holding the point).
+  _partnerCellsFC = { type: "FeatureCollection", features: PARTNERS.flatMap(p => {
+    const cell = cellByCode.get(normCell(p.ace_grid)) ||
+                 grid.features.find(f => pointInPolygon([p.longitude, p.latitude], f.geometry));
+    return cell ? [{ type: "Feature", geometry: cell.geometry,
+                     properties: { station: p.station, name: MCO.stationName(p) } }] : [];
+  }) };
+
   _activeFeatures   = feats;
   _featureByStation = new Map(feats.map(f => [f.station, f]));
   _cellsFC          = { type: "FeatureCollection", features: cellFeats };
@@ -579,6 +588,15 @@ function addCustomLayers() {
                    paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } });
   }
 
+  // The NDAWN stations' cells: semi-transparent gray, never a photo (they have
+  // no Mesonet camera), outlined like the photo cells. Darker on hover.
+  if (!map.getSource('partners')) map.addSource('partners', { type: 'geojson', data: _partnerCellsFC, generateId: true });
+  addLayerOnce({ id: 'partners-fill', type: 'fill', source: 'partners',
+                 paint: { 'fill-color': MCO.cssVar('--text-muted'),
+                          'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.5, 0.35] } });
+  addLayerOnce({ id: 'partners-outline', type: 'line', source: 'partners',
+                 paint: { 'line-color': MCO.cssVar('--border'), 'line-width': 0.8, 'line-opacity': 0.9 } });
+
   // Boundary overlays sit ABOVE the photos so they lightly overlay the mosaic.
   // County lines + tribal fill/line/labels are toggled together by the
   // "Boundaries" button (default off).
@@ -600,18 +618,6 @@ function addCustomLayers() {
   addLayerOnce({ id: 'cells-fill', type: 'fill', source: 'cells',
                  paint: { 'fill-color': MCO.map.selectionPaint()['circle-stroke-color'],
                           'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.32, 0] } });
-
-  // The NDAWN stations: the hollow ring the family uses for "no Mesonet data",
-  // over a larger invisible hit target for touch.
-  if (!map.getSource('partners')) map.addSource('partners', { type: 'geojson', data: {
-    type: 'FeatureCollection',
-    features: PARTNERS.map(p => ({ type: 'Feature',
-      geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] },
-      properties: { station: p.station, name: MCO.stationName(p) } })),
-  } });
-  addLayerOnce({ id: 'partners-dot', type: 'circle', source: 'partners',
-                 paint: MCO.map.stationPaint({ fill: 'rgba(0,0,0,0)', strokeWidth: 2 }) });
-  addLayerOnce({ id: 'partners-hit', type: 'circle', source: 'partners', paint: MCO.map.hitPaint() });
 
   // Reservation labels on top, toggled with the rest of the boundary overlays.
   addLayerOnce({ id: 'tribal-label', type: 'symbol', source: 'tribal', minzoom: 6,
@@ -759,16 +765,25 @@ function announceMosaic() {
 // ── Hover + click interaction ─────────────────────────────────────────────────
 function clearHover() {
   map.getCanvas().style.cursor = '';
+  if (_hoveredPartner !== null && map.getSource('partners')) setPartnerHover(null);
   if (_hoveredId !== null) { map.setFeatureState({ source: 'cells', id: _hoveredId }, { hover: false }); _hoveredId = null; }
   hideTooltip();
 }
-const partnerAt = (point) => map.getLayer('partners-hit')
-  ? map.queryRenderedFeatures(point, { layers: ['partners-hit'] })[0] || null : null;
+const partnerAt = (point) => map.getLayer('partners-fill')
+  ? map.queryRenderedFeatures(point, { layers: ['partners-fill'] })[0] || null : null;
+let _hoveredPartner = null;
+function setPartnerHover(id) {
+  if (_hoveredPartner === id) return;
+  if (_hoveredPartner !== null) map.setFeatureState({ source: 'partners', id: _hoveredPartner }, { hover: false });
+  _hoveredPartner = id;
+  if (id !== null) map.setFeatureState({ source: 'partners', id }, { hover: true });
+}
 function wireMapPointer() {
   map.on('mousemove', (e) => {
     const pf = partnerAt(e.point);
     if (pf) {
       if (_hoveredId !== null) { map.setFeatureState({ source: 'cells', id: _hoveredId }, { hover: false }); _hoveredId = null; }
+      setPartnerHover(pf.id);
       map.getCanvas().style.cursor = 'pointer';
       showTooltip(e.originalEvent, pf.properties.name);
       return;

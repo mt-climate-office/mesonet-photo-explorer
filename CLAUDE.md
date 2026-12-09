@@ -32,8 +32,9 @@ the station detail surface (`MCO.initSheet`: end-docked above compact; since
 (`MCO.initInfoModal`'s `intro`, key `mco-photos-seen-intro`), and the one-row
 phone bar (`data-rail="compact"`). The social card image is the
 live `docs/assets/og-card.jpg`, not the kit's og-card. The four NDAWN stations (kit 1.5.0
-`MCO.partnerStations`) are hollow rings over their empty cells, with a panel
-that links to NDAWN in place of photos; they have no camera.
+`MCO.partnerStations`) fill their cells in semi-transparent gray (`--text-muted`):
+they have no Mesonet camera and never will. A panel links to NDAWN in place of
+photos.
 
 Marked kit-overrides in this app:
 - **No hillshade** — the photo mosaic is the figure; relief under opaque photo
