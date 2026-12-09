@@ -1427,6 +1427,13 @@ async function exportPNG() {
                     paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } });
     });
 
+    // The NDAWN stations' gray cells, as on the map (no photo, now or ever).
+    xm.addSource('partners', { type: 'geojson', data: _partnerCellsFC });
+    xm.addLayer({ id: 'partners-fill', type: 'fill', source: 'partners',
+                  paint: { 'fill-color': MCO.cssVar('--text-muted'), 'fill-opacity': 0.35 } });
+    xm.addLayer({ id: 'partners-outline', type: 'line', source: 'partners',
+                  paint: { 'line-color': MCO.cssVar('--border'), 'line-width': 0.8, 'line-opacity': 0.9 } });
+
     // Boundary overlays lightly over the photos — only when the toggle is on.
     if (showCounties) {
       xm.addSource('counties', { type: 'geojson', data: _countiesFC || 'data/mt_counties_simple.geojson' });
