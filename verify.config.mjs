@@ -32,7 +32,7 @@ export default {
     // Station deep links (both run at 1440 and at 390-touch): with a camera
     // in the URL the sheet opens in place; a bare ?station= flies there first
     // (MCO.map.flyToAndOpen) and then opens it. Station ids from the live
-    // station list (mesonet2 /api/stations, active HydroMet with a camera).
+    // station list (mesonet /api/stations, active HydroMet with a camera).
     { name: 'station', query: '?station=acebozem&lng=-110&lat=46&zoom=6',
       ready: () => { const s = document.getElementById('station-sheet'); return !!s && !s.hidden && s.dataset.state !== 'closed' && document.querySelectorAll('#photo-grid .photo-btn').length > 0; } },
     { name: 'station-fly', query: '?station=aceabsar',

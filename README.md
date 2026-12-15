@@ -36,9 +36,9 @@ It needs `?export=light&dir=W`, the 4 s delay and `#btn-export`. Keep all three.
 
 ## Data
 
-- Stations: `https://mesonet2.climate.umt.edu/api/stations?type=json`
-- Grid cells: `https://mesonet2.climate.umt.edu/api/stations/status?type=json` (`ace_grid`)
-- Dashboard links: `https://mesonet2.climate.umt.edu/dash/?s=<station>`
+- Stations: `https://mesonet.climate.umt.edu/api/stations?type=json`
+- Grid cells: `https://mesonet.climate.umt.edu/api/stations/status?type=json` (`ace_grid`)
+- Dashboard links: `https://mesonet.climate.umt.edu/dash/?s=<station>`
 - Camera schedule: `https://data2.climate.umt.edu/mesonet/photos/schedule/schedule.json`, read by the kit's `MCO.photos`
 - Photos: `https://data2.climate.umt.edu/mesonet/photos/webp/{thumb,large}/<station>/…webp`
 - Grid geometry: `docs/grid.geojson`, from `mesonet-photo-explorer.R` and `data/`
