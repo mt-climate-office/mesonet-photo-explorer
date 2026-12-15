@@ -25,7 +25,7 @@
 const P = MCO.photos;
 // The Mesonet host for the dashboard and the API. At the cutover this becomes
 // 'https://mesonet.climate.umt.edu'. Change it here, and in the CSP and README.
-const MESONET_ORIGIN  = 'https://mesonet2.climate.umt.edu';
+const MESONET_ORIGIN  = 'https://mesonet.climate.umt.edu';
 const API_BASE        = `${MESONET_ORIGIN}/api`;          // the unversioned routes this app has always read
 const API_DOCS_URL    = `${MESONET_ORIGIN}/api/v2/docs`;
 const STATIONS_META   = `${API_BASE}/stations?type=json`;
@@ -42,7 +42,7 @@ const isPartner = (id) => _partnerById.has(id);
 // exports draw from the kit, never climate.umt.edu), loaded with CORS so the
 // canvas stays exportable. KEEP the version in step with the kit tags in
 // index.html. -on-light / -on-dark is picked by the card's own background.
-const KIT_ASSETS      = "https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@1.5.0/assets/";
+const KIT_ASSETS      = "https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@2.0.0/assets/";
 const WORDMARK_URL    = (onLight) => `${KIT_ASSETS}mco-wordmark-on-${onLight ? 'light' : 'dark'}.svg`;
 
 // This tool keeps the full public history (website DECISIONS D16, kit 0.15.0

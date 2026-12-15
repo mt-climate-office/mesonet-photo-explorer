@@ -6,7 +6,7 @@ The Montana Mesonet Photo Explorer: a static MapLibre single-page app in `docs/`
 ## House style
 
 This app consumes mco-web-style (pinned + SRI in `docs/index.html`; currently
-**v1.5.0**, with MapLibre GL **6.11.2** — check the tag in that file rather than trusting this line). Design tokens, a11y mandates, and interaction conventions: see
+**v2.0.0**, with MapLibre GL **6.11.2** — check the tag in that file rather than trusting this line). Design tokens, a11y mandates, and interaction conventions: see
 HOUSE-STYLE.md in https://github.com/mt-climate-office/mco-web-style — tokens
 only (no raw hexes), `--accent` is fill-only, `aria-pressed` drives toggle
 styling, canvas data needs a live region + sr-only table twin. To change shared
@@ -77,7 +77,7 @@ Photo expectations come from the published camera schedule, not the Mesonet API:
 `https://data2.climate.umt.edu/mesonet/photos/schedule/schedule.json` (`schema: 1`,
 CORS `*`), written by `mesocam rollout publish` in the mesonet-cameras repo. Stations,
 coordinates, status and `ace_grid` still come from the API at
-`mesonet2.climate.umt.edu/api/...`.
+`mesonet.climate.umt.edu/api/...`.
 
 **The kit reads it** (mco-web-style 0.14.0, `MCO.photos`; HOUSE-STYLE § "Station
 photos"). This app no longer parses the schedule, builds the Time menu, picks
