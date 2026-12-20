@@ -42,7 +42,7 @@ const isPartner = (id) => _partnerById.has(id);
 // exports draw from the kit, never climate.umt.edu), loaded with CORS so the
 // canvas stays exportable. KEEP the version in step with the kit tags in
 // index.html. -on-light / -on-dark is picked by the card's own background.
-const KIT_ASSETS      = "https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@2.0.0/assets/";
+const KIT_ASSETS      = "https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/assets/";
 const WORDMARK_URL    = (onLight) => `${KIT_ASSETS}mco-wordmark-on-${onLight ? 'light' : 'dark'}.svg`;
 
 // This tool keeps the full public history (website DECISIONS D16, kit 0.15.0
@@ -1205,6 +1205,7 @@ if (MCO.lsGet(LS_SEEN) === null && MCO.lsGet(LS_SEEN_OLD) === '1') MCO.lsSet(LS_
 MCO.initInfoModal({
   dialog: infoModal, trigger: document.getElementById("btn-info"),
   intro: { key: LS_SEEN, skip: hasDeepLink },
+  affiliation: true,   // the UM mark and statement close the help (HOUSE-STYLE §1)
 });
 
 // ── Boundaries toggle (county lines + tribal nations, together) ───────────────
