@@ -448,7 +448,17 @@ function settleSteps() {
   clearTimeout(_stepSettle); _stepSettle = null;
   if (!_stepPending) return;
   _stepPending = false;
+  refreshSlot();
+}
+// A slot change (date, time or direction) repaints the mosaic and, when a
+// station panel is open, its photos and stamp, which otherwise keep showing
+// the slot the panel opened on. Under the lightbox the grid is left alone
+// and rebuilt when it closes (_galleryStale), as for a lightbox station step.
+function refreshSlot() {
   refreshMapImages();
+  if (!_selectedStation || !sheetOpen()) return;
+  if (lightbox.open) { _galleryStale = true; return; }
+  renderGallery(_selectedStation, { writeUrl: false });
 }
 document.addEventListener('pointerdown', () => { _pointerHeld = true; }, true);
 for (const ev of ['pointerup', 'pointercancel']) {
@@ -510,7 +520,7 @@ function initControls() {
         return;
       }
       updateUrl();
-      refreshMapImages();
+      refreshSlot();
     },
   });
   updateControlBar();
@@ -1089,7 +1099,7 @@ MCO.onUrlState((params) => {
     if (want.date !== cur.date || want.time !== cur.time || want.view !== cur.view) {
       controls.set(want, { silent: true });
       updateControlBar();
-      refreshMapImages();
+      refreshSlot();
     }
   }
   const st = (params.get('station') || '').toLowerCase();
